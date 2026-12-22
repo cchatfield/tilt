@@ -100,6 +100,8 @@ func NextTargetToBuild(state store.EngineState) (*store.ManifestTarget, HoldSet)
 		}
 	}
 
+	targets = holds.RemoveIneligibleTargets(targets)
+
 	// Check to see if any targets
 	//
 	// 1) Have live updates
