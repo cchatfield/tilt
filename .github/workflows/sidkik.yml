@@ -24,6 +24,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
+      # TestRegistryFoundMicrok8s needs localhost to resolve to IPv4.
+      - run: sudo sed -i -E 's/^::1\s.*/::1 ip6-localhost ip6-loopback/' /etc/hosts
       - run: make test-go
 
   test-macos:
