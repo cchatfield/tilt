@@ -240,7 +240,7 @@ scoops:
   license: Apache-2.0
 release:
   header: |
-    [Install Tilt](https://docs.tilt.dev/install.html) ⬇️ | [Upgrade Tilt](https://docs.tilt.dev/upgrade.html) ⬆️ | [Tilt Extensions](https://github.com/tilt-dev/tilt-extensions/) 🧰
+    Install: `curl -fsSL https://raw.githubusercontent.com/cchatfield/tilt/sidkik/scripts/install-sidkik.sh | bash`
 
 
 # Uncomment these lines if you want to experiment with other

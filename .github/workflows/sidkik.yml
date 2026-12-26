@@ -1,0 +1,73 @@
+# Tests every PR into the sidkik branch, and publishes a release for each v*-sidkik.* tag.
+name: sidkik
+
+on:
+  pull_request:
+    branches: [sidkik]
+  push:
+    tags: ["v*-sidkik.*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      # TestRegistryFoundMicrok8s needs localhost to resolve to IPv4.
+      - run: sudo sed -i -E 's/^::1\s.*/::1 ip6-localhost ip6-loopback/' /etc/hosts
+      - run: make test-go
+
+  test-macos:
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - run: go test -mod vendor -timeout 300s ./internal/watch/... ./internal/controllers/core/filewatch/...
+
+  release:
+    needs: [test-linux, test-macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    # Keep in sync with the release job in .circleci/config.yml.
+    container: tiltdev/tilt-releaser@sha256:d0953d17c76f318249ff05ebeffc47da8c0f3ba07dbcf2197b3e76503d764c1c
+    env:
+      # The upstream release config also publishes to tilt-dev's Homebrew, Scoop and Docker accounts.
+      SKIP: docker,homebrew,scoop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: CI=false make build-js
+      - name: Build without publishing
+        if: github.event_name == 'pull_request'
+        run: goreleaser release --clean --snapshot --skip="$SKIP"
+      - name: Publish the release
+        if: github.event_name == 'push'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
+        run: |
+          {
+            echo 'Changes on top of upstream Tilt:'
+            git log --format='- %s' origin/master..HEAD
+          } > "$RUNNER_TEMP/notes.md"
+          goreleaser release --clean --skip="$SKIP" --release-notes="$RUNNER_TEMP/notes.md"
