@@ -67,7 +67,5 @@ jobs:
           {
             echo 'Changes on top of upstream Tilt:'
             git log --format='- %s' origin/master..HEAD
-            echo
-            echo "Install: \`curl -fsSL https://raw.githubusercontent.com/$GITHUB_REPOSITORY/sidkik/scripts/install-sidkik.sh | bash\`"
           } > "$RUNNER_TEMP/notes.md"
           goreleaser release --clean --skip="$SKIP" --release-notes="$RUNNER_TEMP/notes.md"

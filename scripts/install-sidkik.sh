@@ -9,11 +9,15 @@ set -euo pipefail
 RELEASES="https://github.com/cchatfield/tilt/releases"
 DEST="$HOME/.local/bin"
 
-TAG="${1:-$(basename "$(curl -fsSL -o /dev/null -w '%{url_effective}' "$RELEASES/latest")")}"
+TAG="${1:-}"
+if [[ -z "$TAG" ]]; then
+    LATEST=$(curl -fsSL -o /dev/null -w '%{url_effective}' "$RELEASES/latest")
+    TAG=$(basename "$LATEST")
+fi
 
 case "$(uname -s)" in
-    Darwin) OS=mac;;
-    Linux)  OS=linux;;
+    Darwin) OS=mac;   SHA256=(shasum -a 256);;
+    Linux)  OS=linux; SHA256=(sha256sum);;
     *)      echo "Unsupported platform: $(uname -s)"; exit 1;;
 esac
 ARCH=$(uname -m)
@@ -28,13 +32,16 @@ cd "$DIR"
 
 curl -fsSLO "$RELEASES/download/$TAG/$ARCHIVE"
 curl -fsSLO "$RELEASES/download/$TAG/checksums.txt"
-grep " $ARCHIVE\$" checksums.txt | shasum -a 256 -c -
+grep " $ARCHIVE\$" checksums.txt | "${SHA256[@]}" -c -
 
 tar -xzf "$ARCHIVE" tilt
 mkdir -p "$DEST"
 mv tilt "$DEST/tilt"
 "$DEST/tilt" version
 
-if [[ "$(command -v tilt)" != "$DEST/tilt" ]]; then
-    echo "Warning: another tilt comes first on your PATH: $(command -v tilt)"
+FOUND=$(command -v tilt || true)
+if [[ -z "$FOUND" ]]; then
+    echo "Warning: add $DEST to your PATH"
+elif [[ "$FOUND" != "$DEST/tilt" ]]; then
+    echo "Warning: another tilt comes first on your PATH: $FOUND"
 fi
